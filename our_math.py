@@ -1,35 +1,12 @@
-import numpy as np
-
-# 1. Calibracion del sensor principal de empuje (Voltaje [V] vs Fuerza [kN])
-voltaje_sensor = np.array([0.0, 1.25, 2.45, 3.80, 5.10])
-fuerza_real = np.array([0.0, 15.2, 31.0, 48.5, 65.3])
-# 2. Reacciones en la plataforma de lanzamiento (Coordenadas apoyos y pesos)
-# Matriz de geometria estatica (distancias en m) para el balance de masas
-matriz_estatica = np.array([
-[1.0, 1.0, 1.0],
-# Suma de fuerzas Z
-[0.0, 1.5,-1.5],
-# Momentos en X
-[-2.0, 1.0, 1.0]
-# Momentos en Y
-])
-vector_cargas = np.array([25000.0, 1500.0,-800.0]) # [N, Nm, Nm]
-# 3. Datos de Atmosfera Estandar (Altitud [m], Temperatura [K], Presion [Pa])
-h_atm = np.array([0, 2000, 4000, 6000, 8000, 10000, 12000, 14000])
-T_atm = np.array([288.15, 275.15, 262.15, 249.15, 236.15, 223.15, 216.65,
-216.65])
-P_atm = np.array([101325, 79501, 61660, 47217, 35651, 26499, 19399, 14170])
-# 4. Telemetria de vuelo: Tiempo [s] y Velocidad [m/s]
-t_vuelo = np.linspace(0, 60, 1200) # Muestreo a 20 Hz
-# (Perfil simulado de velocidad de un cohete)
-v_vuelo = 800 * np.sin(np.pi * t_vuelo / 60) * np.exp(-0.02 * t_vuelo)
-
 from math import prod
-from numpy import dot, zeros, arange, newaxis, matmul, transpose, allclose, shape, ndim
+from numpy import dot, zeros, arange, newaxis, matmul, transpose, allclose, shape, ndim, array, clip, searchsorted, any, asarray
 from numpy.linalg import cond, norm
 
+h_atm = array([0, 2000, 4000, 6000, 8000, 10000, 12000, 14000])
+T_atm = array([288.15, 275.15, 262.15, 249.15, 236.15, 223.15, 216.65,
+216.65])
 
-#BALANCE DE MASAS#
+#Resolución de sistemas de ecuaciones#
 from numpy import zeros
 def my_Gauss(A, b):
     N = len(b)
@@ -37,7 +14,7 @@ def my_Gauss(A, b):
 
     for i in range(N):
       factores = A[i+1:, i] / A[i, i]   #está vectorizado al aplicar el factor y la resta sobre toda la fila cuantos menos fors mejor
-      A[i+1:, :] = A[i+1:, :] - factores[:, None] * A[i, :] #el none sirve para generar la dimension de la columna pasando de (3, ) a (3,1) es lo mismo que el newaxis
+      A[i+1:, :] = A[i+1:, :] - factores[:, None] * A[i, :] #el none sirve para generar la dimension de la columna pasando de (3, ) a (3,1), es lo mismo que el newaxis
       b[i+1:] = b[i+1:] - factores * b[i]     
 
     for i in range(N-1, -1, -1):
@@ -79,7 +56,7 @@ def my_Jacobi (A,b):
         LU [i,i]=0
     diagonal = A[arange(N), arange(N)]
 
-    if np.any(diagonal == 0):
+    if any(diagonal == 0):         #Mira si cualquier elemento de la diagonal es 0, la funcion any, mira todos los valores del array
         raise ValueError("La diagonal contiene ceros")
     
     else:
@@ -97,7 +74,7 @@ def my_Gauss_Seidel (A,b):
     x2,x1,R = zeros(N),zeros(N),zeros(N)
     diagonal = A[arange(N), arange(N)]
     
-    if np.any(diagonal == 0):
+    if any(diagonal == 0):
             raise ValueError("La diagonal contiene ceros")
     for _ in range(max_iter):
         for i in range(N):
@@ -110,7 +87,7 @@ def my_Gauss_Seidel (A,b):
 
     return x1
 
-#CALIBRACIÓN DE MOTOR#
+#Regresión lineal y matriz de Vandermonde editable#
 
 def my_Vandermonde(n,m,array):
     N=max(n,m)
@@ -123,7 +100,7 @@ def my_regresion (x_datos, y_datos, degree):
   
     if ndim(x_datos) != 1 or ndim(y_datos) != 1 or shape(x_datos) != shape(y_datos):
         raise ValueError("Los vectores de datos no cuadran o no estan bien introducidos")
-    if not isinstance(degree, (int, np.integer)) or degree < 0:
+    if not isinstance(degree, int) or degree < 0:    #comprueba si es un entero o un entero de numpy
         raise ValueError("El grado debe ser un entero positivo")
     if degree >= len(x_datos):
         raise ValueError("El grado debe ser menor que el número de datos")
@@ -132,11 +109,11 @@ def my_regresion (x_datos, y_datos, degree):
     normal_matrix = matmul(transpose(V), V)
     right_hand_side = matmul(transpose(V), y_datos)
 
-    return my_Gauss(normal_matrix, right_hand_side)
+    return my_Gauss(normal_matrix, right_hand_side)       #Añadir [::-1] cambiaría el orden para que quede igual que en numpy
 
 def my_Lagrange_pol(x_punto, x_datos, j):
-    x_punto = np.asarray(x_punto, dtype=float)
-    x_datos = np.asarray(x_datos, dtype=float)
+    x_punto = asarray(x_punto, dtype=float)               #Hace lo mismo que el array, pero hace que los datos del array sean floats, aunque la entrada sean int, los resultados puede que no
+    x_datos = asarray(x_datos, dtype=float)
     numerador = prod(x_punto - x_datos[i] for i in range(len(x_datos)) if i != j)
     denominador = prod(x_datos[j] - x_datos[i] for i in range(len(x_datos)) if i != j)
     return numerador / denominador
@@ -146,12 +123,12 @@ def my_interpolacion (x_punto, x_datos,y_datos,degree):
 
 def temperatura_cohete(t):
     h_cohete = 300 * t
-    h = np.clip(h_cohete, h_atm[0], h_atm[-1])
+    h = clip(h_cohete, h_atm[0], h_atm[-1])
     T = zeros(len(h))
 
     for k, h_k in enumerate(h):
-        j = np.searchsorted(h_atm, h_k, side="right") - 1
-        j = np.clip(j, 0, len(h_atm) - 2)
+        j = searchsorted(h_atm, h_k, side="right") - 1
+        j = clip(j, 0, len(h_atm) - 2)
 
         T[k] = my_interpolacion(h_k, h_atm[j:j + 2], T_atm[j:j + 2], 1)
 
