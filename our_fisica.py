@@ -5,6 +5,7 @@ from our_math import (
     my_zero_hibrido,
     my_derivada_finita_2d,
     my_integral_trapecios,
+    my_interpolacion
 )
 
 
@@ -85,18 +86,33 @@ def perfil_atmosferico(t, h_atm, T_atm, imprimir=True):
 
         T[k] = T1 + (T2 - T1) * (h[k] - h1) / (h2 - h1)
 
+    temperaturas = np.zeros(4)
+    altitudes_referencia = [0, 10000, 12000, 14000]
+
+    for k, altura in enumerate(altitudes_referencia):
+        j = np.searchsorted(h_atm, altura, side="right") - 1
+        j = np.clip(j, 0, len(h_atm) - 2)
+        temperaturas[k] = my_interpolacion(
+            altura,
+            h_atm[j:j + 2],
+            T_atm[j:j + 2],
+            1
+        )
     if imprimir:
-        temperaturas = np.interp([0, 10000, 12000, 14000], h_atm, T_atm)
         imprimir_encabezado("APARTADO 3 | Perfil atmosférico (interpolación 1D)")
-        print(f"Temperatura inicial: {temperaturas[0]:.2f} K")
-        print(f"Temperatura a 10 km: {temperaturas[1]:.2f} K")
-        print(f"Temperatura a 12 km: {temperaturas[2]:.2f} K")
-        print(f"Temperatura a 14 km: {temperaturas[3]:.2f} K")
+
+        for etiqueta, temperatura in zip(
+            ["inicial", "a 10 km", "a 12 km", "a 14 km"],
+            temperaturas
+        ):
+            print(f"Temperatura {etiqueta}: {temperatura:.2f} K")
+
         print(
             "\nInterpretación física\n"
             "La temperatura disminuye con la altitud hasta una zona isotérmica "
-            "a partir de los 12 km, donde se mantiene en 216,65 K, al haber llegado a la baja estratosfera a los 11 km."
+            "a partir de los 12 km, donde se mantiene en 216,65 K."
         )
+
     return T
 
 
