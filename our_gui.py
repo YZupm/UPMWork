@@ -5,6 +5,7 @@ import sys
 from textwrap import fill
 
 import matplotlib.pyplot as plt
+from matplotlib.patches import FancyBboxPatch
 from matplotlib.widgets import RadioButtons, Slider
 import numpy as np
 
@@ -32,11 +33,17 @@ FUNCIONES_VERIFICADAS = [
     "my_integral_Simpson",
 ]
 
+ANCHO_REPORTE = 28
+TAMANO_REPORTE = 14
+RELLENO_REPORTE = 0.15
+INTERLINEADO_REPORTE = 1.1
+
 
 def texto_reporte(titulo, valores, interpretacion):
-    lineas = [titulo, *valores, "", "Interpretación:"]
-    lineas.append(fill(interpretacion, width=48))
-    return "\n".join(lineas)
+    lineas = [titulo, *valores, "", "Interpretación:", interpretacion]
+    return "\n".join(
+        fill(linea, width=ANCHO_REPORTE) if linea else "" for linea in lineas
+    )
 
 
 def cargar_datos():
@@ -60,18 +67,19 @@ def cargar_datos():
 
 
 def preparar_ejes(ax, titulo, etiqueta_y, etiqueta_x=""):
-    ax.set_title(titulo)
-    ax.set_ylabel(etiqueta_y)
+    ax.set_title(titulo, fontsize=20)
+    ax.set_ylabel(etiqueta_y, fontsize=20)
     if etiqueta_x:
-        ax.set_xlabel(etiqueta_x)
+        ax.set_xlabel(etiqueta_x, fontsize=17)
+    ax.tick_params(axis="both", labelsize=17)
     ax.set_axisbelow(True)
     ax.grid(True, color="#dce5eb", linestyle="--", linewidth=0.7)
 
 
 def dibujar_balance(ax, datos):
     reacciones = datos["reacciones"]
-    ax.bar(["Apoyo 1", "Apoyo 2", "Apoyo 3"], reacciones, color="#2a9d8f")
-    preparar_ejes(ax, "Apartado 1: Balance de masas", "Fuerza [N]")
+    ax.bar(["Apoyo 1", "Apoyo 2", "Apoyo 3"], reacciones, color="#2a9d8f",)
+    preparar_ejes(ax, "Apartado 1: Balance de masas (Sistema Lineal)", "Fuerza [N]")
     return texto_reporte(
         "Balance de masas",
         [
@@ -89,7 +97,7 @@ def dibujar_calibracion(ax, datos):
     m, c, fuerza_calibrada = datos["calibracion"]
     ax.scatter(datos["V"], datos["F"], color="#e76f51", label="Datos")
     ax.plot(datos["V"], fuerza_calibrada, color="#457b9d", label="Recta ajustada")
-    preparar_ejes(ax, "Apartado 2: Calibración del motor", "Fuerza [kN]", "Voltaje [V]")
+    preparar_ejes(ax, "Apartado 2: Calibración del motor (Regresión Lineal)", "Fuerza [kN]", "Voltaje [V]")
     ax.legend()
     r2 = 1 - np.sum((datos["F"] - fuerza_calibrada) ** 2) / np.sum(
         (datos["F"] - np.mean(datos["F"])) ** 2
@@ -112,7 +120,16 @@ def dibujar_atmosfera(ax, datos):
     t = datos["t"]
     temperatura = datos["temperatura"]
     ax.plot(t, temperatura, color="#277da1", linewidth=2)
-    preparar_ejes(ax, "Apartado 3: Temperatura atmosférica", "Temperatura [K]", "Tiempo [s]")
+    preparar_ejes(ax, "Apartado 3: Temperatura atmosférica (Interpolaci´on 1D) ", "Temperatura [K]", "Tiempo [s]")
+    ax.scatter(
+        datos["h_atm"] / 300,
+        datos["T_atm"],
+        color="#e76f51",
+        edgecolors="black",
+        label="Puntos de interpolación",
+        zorder=3,
+    )
+    ax.legend()
     alturas = [0, 10000, 12000, 14000]
     temperaturas = np.interp(alturas, datos["h_atm"], datos["T_atm"])
     return texto_reporte(
@@ -135,7 +152,7 @@ def dibujar_mach(ax, datos, mach_critico):
     mach_maximo = np.max(mach)
 
     ax.plot(t, mach, color="#7b2cbf", label="Mach")
-    preparar_ejes(ax, "Apartado 4: Régimen transónico", "Número de Mach", "Tiempo [s]")
+    preparar_ejes(ax, "Apartado 4: Régimen transónico (Ecuación No Lineal)", "Número de Mach", "Tiempo [s]")
     ax.legend()
 
     if mach_critico > mach_maximo:
@@ -176,7 +193,7 @@ def dibujar_aceleracion(ax, datos):
     t = datos["t"]
     aceleracion = datos["aceleracion"]
     ax.plot(t, aceleracion, color="#e76f51", linewidth=1.8)
-    preparar_ejes(ax, "Apartado 5: Acelerómetro virtual", "Aceleración [m/s²]", "Tiempo [s]")
+    preparar_ejes(ax, "Apartado 5: Acelerómetro virtual (Derivación Numérica)", "Aceleración [m/s²]", "Tiempo [s]")
     indice_max_velocidad = np.argmax(datos["v"])
     return texto_reporte(
         "Acelerómetro virtual",
@@ -194,9 +211,42 @@ def dibujar_aceleracion(ax, datos):
 
 def dibujar_altitud(ax, datos):
     t, velocidad = datos["t"], datos["v"]
-    ax.plot(t, velocidad, color="#277da1")
-    ax.fill_between(t, 0, velocidad, color="#90be6d", alpha=0.25)
-    preparar_ejes(ax, "Apartado 6: Altitud apogeo", "Velocidad [m/s]", "Tiempo [s]")
+    indices = np.linspace(0, len(t) - 1, num=31, dtype=int)
+    tiempos_muestreados = t[indices]
+    velocidades_muestreadas = velocidad[indices]
+    for i in range(len(indices) - 1):
+        ax.fill(
+            [
+                tiempos_muestreados[i],
+                tiempos_muestreados[i + 1],
+                tiempos_muestreados[i + 1],
+                tiempos_muestreados[i],
+            ],
+            [
+                0,
+                0,
+                velocidades_muestreadas[i + 1],
+                velocidades_muestreadas[i],
+            ],
+            facecolor="#90be6d",
+            edgecolor="black",
+            linewidth=0.6,
+            alpha=0.8,
+            label="Trapecios de integración" if i == 0 else None,
+            zorder=1,
+        )
+    ax.plot(t, velocidad, color="#277da1", zorder=2)
+    ax.scatter(
+        tiempos_muestreados,
+        velocidades_muestreadas,
+        color="#2a9d8f",
+        edgecolors="black",
+        s=22,
+        label="Puntos de integración",
+        zorder=3,
+    )
+    preparar_ejes(ax, "Apartado 6: Altitud apogeo (Integración Numérica)", "Velocidad [m/s]", "Tiempo [s]")
+    ax.legend()
     indice_max_velocidad = np.argmax(velocidad)
     return texto_reporte(
         "Altitud de apogeo",
@@ -239,10 +289,10 @@ def dibujar_verificacion(ax):
     ax.set_xlim(-0.5, len(posiciones) - 0.5)
     ax.set_ylim(0, 1.5)
     ax.set_xticks(posiciones)
-    ax.set_xticklabels(FUNCIONES_VERIFICADAS, rotation=60, ha="right", fontsize=8)
+    ax.set_xticklabels(FUNCIONES_VERIFICADAS, rotation=60, ha="right", fontsize=11)
     ax.set_yticks([])
     ax.tick_params(axis="x", length=0)
-    ax.set_title("Apartado 7: Verificación de funciones")
+    ax.set_title("Apartado 7: Verificación de funciones", fontsize=15)
     for borde in ax.spines.values():
         borde.set_visible(False)
     return ""
@@ -259,6 +309,28 @@ DIBUJADORES = {
 }
 
 
+def ajustar_panel_resultado(fig, panel_resultado):
+    escala = min(fig.get_figwidth() / 12, fig.get_figheight() / 7)
+    panel_resultado.set_fontsize(TAMANO_REPORTE * escala)
+    if not panel_resultado.get_text():
+        return
+
+    lineas = len(panel_resultado.get_text().splitlines())
+    alto_original_pt = panel_resultado.get_fontsize() * (
+        INTERLINEADO_REPORTE * (lineas - 1)
+        + 1
+        + 2 * RELLENO_REPORTE
+    )
+    alto_ejes = panel_resultado.axes.get_position().height
+    alto_cuadro = min(
+        alto_ejes,
+        max(0.29, 1.05 * alto_original_pt / (72 * fig.get_figheight())),
+    )
+    panel_resultado.axes.patches[0].set_bounds(
+        0, 1 - alto_cuadro / alto_ejes, 1, alto_cuadro / alto_ejes
+    )
+
+
 def dibujar_apartado(ax, panel_resultado, fig, apartado, datos, mach_critico):
     ax.clear()
     ax.set_facecolor("#fbfdff")
@@ -270,6 +342,8 @@ def dibujar_apartado(ax, panel_resultado, fig, apartado, datos, mach_critico):
     else:
         texto = dibujador(ax, datos)
     panel_resultado.set_text(texto)
+    panel_resultado.axes.set_visible(bool(texto))
+    ajustar_panel_resultado(fig, panel_resultado)
     fig.canvas.draw_idle()
 
 
@@ -294,39 +368,60 @@ def crear_figura():
     fig.canvas.manager.set_window_title("AeroPy-I - Dashboard")
     fig.set_facecolor("#f1f5f8")
     ax.set_facecolor("#fbfdff")
-    plt.subplots_adjust(left=0.37, right=0.96, top=0.88, bottom=0.17)
-    fig.suptitle("AeroPy | Análisis de vuelo", fontsize=15, fontweight="bold")
+    plt.subplots_adjust(left=0.37, right=0.96, top=0.86, bottom=0.38)
+    fig.suptitle("AeroPy | Análisis de vuelo", fontsize=30, fontweight="bold")
     return fig, ax
 
 
 def crear_panel_lateral(fig):
-    fig.text(0.03, 0.88, "SECCIONES", fontsize=10, fontweight="bold")
-    ax_selector = plt.axes([0.03, 0.37, 0.23, 0.47])
+    fig.text(0.03, 0.88, "SECCIONES", fontsize=20, fontweight="bold")
+    ax_selector = plt.axes([0.03, 0.55, 0.25, 0.29])
     ax_selector.set_facecolor("#e4edf2")
     selector = RadioButtons(ax_selector, APARTADOS, activecolor="#2a9d8f")
-    ax_info = plt.axes([0.03, 0.12, 0.25, 0.22])
+    ax_info = plt.axes([0.03, 0.0, 0.256, 0.50])
     ax_info.set_axis_off()
+    ax_info.add_patch(
+        FancyBboxPatch(
+            (0, 0),
+            1,
+            1,
+            boxstyle="round,pad=0",
+            facecolor="#fff3cd",
+            edgecolor="#e9c46a",
+            transform=ax_info.transAxes,
+        )
+    )
     panel_resultado = ax_info.text(
-        0.04,
-        0.96,
+        0.012,
+        0.99,
         "",
-        fontsize=7.5,
+        fontsize=TAMANO_REPORTE,
+        linespacing=INTERLINEADO_REPORTE,
         transform=ax_info.transAxes,
         verticalalignment="top",
-        bbox={
-            "facecolor": "#fff3cd",
-            "edgecolor": "#e9c46a",
-            "boxstyle": "round,pad=0.45",
-        },
     )
+
+    def actualizar_reporte_en_redimensionado(_event):
+        ajustar_panel_resultado(fig, panel_resultado)
+        fig.canvas.draw_idle()
+
+    fig.canvas.mpl_connect("resize_event", actualizar_reporte_en_redimensionado)
     return selector, panel_resultado
 
 
 def crear_slider():
-    ax_slider = plt.axes([0.39, 0.07, 0.50, 0.035])
+    ax_slider = plt.axes([0.36, 0.1775, 0.60, 0.025])
     slider_mach = Slider(
         ax_slider, "Mach crítico", 0.8, 2.5, valinit=1.2, color="#2a9d8f"
     )
+    slider_mach.label.set_fontsize(16)
+    slider_mach.valtext.set_fontsize(14)
+    slider_mach.label.set_position((0.0, 1.15))
+    slider_mach.label.set_ha("left")
+    slider_mach.label.set_va("bottom")
+    slider_mach.valtext.set_position((1.0, 1.15))
+    slider_mach.valtext.set_ha("right")
+    slider_mach.valtext.set_va("bottom")
     ax_slider.set_visible(False)
     return ax_slider, slider_mach
 
