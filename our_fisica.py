@@ -57,12 +57,16 @@ def calibracion_motor(V, F, imprimir=True):
     c = coef[0]
     m = coef[1]
     F_cal = m * V + c
+    ss_res = np.sum((F - F_cal) ** 2)
+    ss_tot = np.sum((F - np.mean(F)) ** 2)
+    r2 = 1 - ss_res / ss_tot if ss_tot != 0 else 1.0
     if imprimir:
         operador = "-" if c < 0 else "+"
         imprimir_encabezado("APARTADO 2 | Calibración del motor (regresión lineal)")
         print(f"Pendiente: {m:.3f} kN/V")
         print(f"Ordenada en el origen: {c:.3f} kN")
         print(f"Recta ajustada: F(V) = {m:.3f} V {operador} {abs(c):.3f} kN")
+        print(f"Coeficiente de determinación: R² = {r2:.6f}")
         print(
             "\nInterpretación física\n"
             f"El empuje aumenta aproximadamente {m:.3f} kN por cada voltio."

@@ -99,9 +99,9 @@ def dibujar_calibracion(ax, datos):
     ax.plot(datos["V"], fuerza_calibrada, color="#457b9d", label="Recta ajustada")
     preparar_ejes(ax, "Apartado 2: Calibración del motor (Regresión Lineal)", "Fuerza [kN]", "Voltaje [V]")
     ax.legend()
-    r2 = 1 - np.sum((datos["F"] - fuerza_calibrada) ** 2) / np.sum(
-        (datos["F"] - np.mean(datos["F"])) ** 2
-    )
+    ss_res = np.sum((datos["F"] - fuerza_calibrada) ** 2)
+    ss_tot = np.sum((datos["F"] - np.mean(datos["F"])) ** 2)
+    r2 = 1 - ss_res / ss_tot if ss_tot != 0 else 1.0
     operador = "-" if c < 0 else "+"
     return texto_reporte(
         "Calibración del motor",
@@ -109,8 +109,9 @@ def dibujar_calibracion(ax, datos):
             f"Pendiente: {m:.3f} kN/V",
             f"Ordenada: {c:.3f} kN",
             f"F(V) = {m:.3f} V {operador} {abs(c):.3f} kN",
+            f"R² = {r2:.6f}",
         ],
-        "El empuje aumenta aproximadamente 12,856 kN por cada voltio. "
+        f"El empuje aumenta aproximadamente {m:.3f} kN por cada voltio. "
         "La relación es prácticamente lineal y representa bien los datos "
         "experimentales.",
     )
@@ -120,7 +121,7 @@ def dibujar_atmosfera(ax, datos):
     t = datos["t"]
     temperatura = datos["temperatura"]
     ax.plot(t, temperatura, color="#277da1", linewidth=2)
-    preparar_ejes(ax, "Apartado 3: Temperatura atmosférica (Interpolaci´on 1D) ", "Temperatura [K]", "Tiempo [s]")
+    preparar_ejes(ax, "Apartado 3: Temperatura atmosférica (Interpolación 1D) ", "Temperatura [K]", "Tiempo [s]")
     ax.scatter(
         datos["h_atm"] / 300,
         datos["T_atm"],

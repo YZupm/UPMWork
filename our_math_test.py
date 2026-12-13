@@ -126,19 +126,10 @@ def main():
     print("Función no lineal: f(x) = x^3 - x - 2")
     raices = [
         ("Bisección", my_zero_bisección(funcion_no_lineal, 1, 2)),
-        (
-            "Newton",
-            my_zero_Newton(
-                funcion_no_lineal, derivada_funcion_no_lineal, 1.5
-            ),
-        ),
-        (
-            "Híbrido",
-            my_zero_hibrido(
-                funcion_no_lineal, derivada_funcion_no_lineal, 1, 2
-            ),
-        ),
+        ("Newton",my_zero_Newton(funcion_no_lineal, derivada_funcion_no_lineal, 1.5),),
+        ("Híbrido",my_zero_hibrido(funcion_no_lineal, derivada_funcion_no_lineal, 1, 2),),
     ]
+    
     for metodo, raiz in raices:
         residuo = funcion_no_lineal(raiz)
         print(f"{metodo}: raíz = {raiz:.12f}")
@@ -191,7 +182,8 @@ def main():
         "Se comprobarán aquí la validez de las funciones para intergrar por Simpson y Riemann, ademas de la derivada 1d:"
     )
     print(
-        "\033[1m1)\033[0m Primero, la validez de la derivada de primer orden la comprobaremos con una función cualquiera por ejemplo 3x+2 y su derivada analítica"
+        "\033[1m1)\033[0m Primero, la validez de la derivada de primer orden la comprobaremos " \
+        "con una función cualquiera por ejemplo 3x+2 y su derivada analítica"
     )
 
     x = linspace(0, 10, 10)
@@ -205,13 +197,9 @@ def main():
 
     x1 = linspace(0, 2, 2)
     y1 = [2] * len(x1)
-    print(
-        "\033[1m2)\033[0mPara comprobar la validez de la funcion de integral de Riemann volveremos a compararlo con una funcion cuya integral se puede calcular analíticamente:"
-    )
-    print(
-        "Usaremos la función f(x)=2 cuya integral desde 0 a 2 será: ",
-        my_integral_Riemann(x1, y1),
-    )
+    print("\033[1m2)\033[0mPara comprobar la validez de la funcion de integral de Riemann volveremos a " \
+    "compararlo con una funcion cuya integral se puede calcular analíticamente:")
+    print("Usaremos la función f(x)=2 cuya integral desde 0 a 2 será: ",my_integral_Riemann(x1, y1) )
     print("De forma analítica, vemos que el resultado es: 4")
     print("Son equivalentes:", allclose(my_integral_Riemann(x1, y1), 4))
 
